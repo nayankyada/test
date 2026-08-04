@@ -4,22 +4,32 @@ import cssText from "!!css-loader?exportType=string!postcss-loader!./contentScri
 import { createRoot } from "react-dom/client";
 import React, { useEffect, useState } from "react";
 import SiteToast from "../components/SiteToast";
-import { getToastEnabled, onToastEnabledChanged } from "../common/settings";
+import InterstitialAd from "../components/InterstitialAd";
+import { getSetting, onSettingChanged } from "../common/settings";
 
-const App = () => {
+// Subscribes a feature flag to storage so popup toggles apply live
+const useFeature = (key) => {
   const [enabled, setEnabled] = useState(false);
-
   useEffect(() => {
-    getToastEnabled().then(setEnabled);
-    onToastEnabledChanged(setEnabled);
-  }, []);
-
-  // Keying on nothing: when re-enabled from the popup, SiteToast remounts
-  // and replays its slide-in + auto-dismiss cycle.
-  return enabled ? <SiteToast /> : null;
+    getSetting(key).then(setEnabled);
+    onSettingChanged(key, setEnabled);
+  }, [key]);
+  return enabled;
 };
 
-// Shadow DOM isolates the toast from the host page's CSS, so site styles
+const App = () => {
+  const toastEnabled = useFeature("toastEnabled");
+  const interstitialEnabled = useFeature("interstitialEnabled");
+
+  return (
+    <>
+      {toastEnabled && <SiteToast />}
+      {interstitialEnabled && <InterstitialAd />}
+    </>
+  );
+};
+
+// Shadow DOM isolates the UI from the host page's CSS, so site styles
 // can't override its padding, fonts, or layout.
 const host = document.createElement("div");
 host.id = "react-extension-toast-root";

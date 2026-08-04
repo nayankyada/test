@@ -2,6 +2,21 @@ const puppeteer = require('puppeteer');
 
 const DIST = '/Users/nayankyada/Nayan/test/dist';
 
+const pageState = (page) =>
+  page.evaluate(() => {
+    const sr = document.getElementById('react-extension-toast-root')?.shadowRoot;
+    if (!sr) return { shadow: false };
+    const toast = sr.querySelector('.bottom-6');
+    const interstitial = sr.querySelector('.inset-0');
+    return {
+      shadow: true,
+      toast: toast ? getComputedStyle(toast).opacity : null,
+      interstitial: interstitial ? getComputedStyle(interstitial).opacity : null,
+      skipLabel: interstitial?.querySelector('button')?.textContent ?? null,
+      scrollLocked: document.body.style.overflow === 'hidden',
+    };
+  });
+
 (async () => {
   const browser = await puppeteer.launch({
     headless: false,
@@ -15,82 +30,56 @@ const DIST = '/Users/nayankyada/Nayan/test/dist';
   try {
     const page = await browser.newPage();
     const errors = [];
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push('console: ' + m.text());
-    });
+    page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 
     await page.goto('https://example.com', { waitUntil: 'networkidle2' });
-    await new Promise((r) => setTimeout(r, 2500));
+    await new Promise((r) => setTimeout(r, 2000));
+    console.log('initial:', JSON.stringify(await pageState(page)));
 
-    const state = await page.evaluate(() => {
-      const host = document.getElementById('react-extension-toast-root');
-      if (!host) return { host: false };
-      const sr = host.shadowRoot;
-      if (!sr) return { host: true, shadow: false };
-      const toast = sr.querySelector('div[style]');
-      return {
-        host: true,
-        shadow: true,
-        styleTagLength: sr.querySelector('style')?.textContent.length || 0,
-        toastHTML: sr.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '<style>…</style>').slice(0, 800),
-        toastVisible: toast ? getComputedStyle(toast).opacity : 'no toast div',
-      };
+    // wait out skip countdown, then click Skip
+    await new Promise((r) => setTimeout(r, 3000));
+    console.log('after countdown:', JSON.stringify(await pageState(page)));
+    await page.evaluate(() => {
+      const sr = document.getElementById('react-extension-toast-root').shadowRoot;
+      sr.querySelector('.inset-0 button').click();
     });
-    console.log('=== PAGE STATE ===');
-    console.log(JSON.stringify(state, null, 2));
-    console.log('=== PAGE ERRORS ===');
-    console.log(errors.join('\n') || '(none)');
+    await new Promise((r) => setTimeout(r, 500));
+    console.log('after skip click:', JSON.stringify(await pageState(page)));
 
-    // find extension id via service worker target
     const swTarget = await browser.waitForTarget(
       (t) => t.type() === 'service_worker' && t.url().startsWith('chrome-extension://'),
       { timeout: 5000 }
-    ).catch(() => null);
-    if (!swTarget) {
-      console.log('NO SERVICE WORKER TARGET FOUND');
-      return;
-    }
+    );
     const extId = new URL(swTarget.url()).host;
-    console.log('extension id:', extId);
 
-    // open popup page and click the toggle
     const popup = await browser.newPage();
     const popupErrors = [];
-    popup.on('console', (m) => { if (m.type() === 'error') popupErrors.push('console: ' + m.text()); });
     popup.on('pageerror', (e) => popupErrors.push('pageerror: ' + e.message));
     await popup.goto(`chrome-extension://${extId}/popup.html`, { waitUntil: 'networkidle2' });
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 800));
 
-    const popupState = await popup.evaluate(() => ({
-      hasSwitch: !!document.querySelector('[role="switch"]'),
-      checked: document.querySelector('[role="switch"]')?.getAttribute('aria-checked'),
-      bodyHTML: document.body.innerHTML.slice(0, 500),
-    }));
-    console.log('=== POPUP STATE ===');
-    console.log(JSON.stringify(popupState, null, 2));
-    console.log('=== POPUP ERRORS ===');
-    console.log(popupErrors.join('\n') || '(none)');
+    const switches = await popup.$$('[role="switch"]');
+    console.log('popup switches:', switches.length, '| popup errors:', popupErrors.join('; ') || '(none)');
 
-    if (popupState.hasSwitch) {
-      await popup.click('[role="switch"]'); // toggle OFF
-      await new Promise((r) => setTimeout(r, 1000));
-      const afterOff = await page.evaluate(() => {
-        const sr = document.getElementById('react-extension-toast-root')?.shadowRoot;
-        return { toastPresent: !!sr?.querySelector('div[style]') };
-      });
-      console.log('after toggle OFF, toast on page:', JSON.stringify(afterOff));
+    // toggle interstitial (2nd switch) off, reload the test page: no interstitial expected
+    await switches[1].click();
+    await new Promise((r) => setTimeout(r, 500));
+    await page.bringToFront();
+    await page.reload({ waitUntil: 'networkidle2' });
+    await new Promise((r) => setTimeout(r, 2000));
+    console.log('interstitial OFF, after reload:', JSON.stringify(await pageState(page)));
 
-      await popup.click('[role="switch"]'); // toggle back ON
-      await page.bringToFront();
-      await new Promise((r) => setTimeout(r, 1500));
-      const afterOn = await page.evaluate(() => {
-        const sr = document.getElementById('react-extension-toast-root')?.shadowRoot;
-        const toast = sr?.querySelector('div[style]');
-        return { toastPresent: !!toast, opacity: toast ? getComputedStyle(toast).opacity : null };
-      });
-      console.log('after toggle ON, toast on page:', JSON.stringify(afterOn));
-    }
+    // toggle toast (1st switch) off too: nothing should render
+    await popup.bringToFront();
+    const switches2 = await popup.$$('[role="switch"]');
+    await switches2[0].click();
+    await new Promise((r) => setTimeout(r, 500));
+    await page.bringToFront();
+    await new Promise((r) => setTimeout(r, 500));
+    console.log('both OFF (live):', JSON.stringify(await pageState(page)));
+
+    console.log('page errors:', errors.join('\n') || '(none)');
   } finally {
     await browser.close();
   }
