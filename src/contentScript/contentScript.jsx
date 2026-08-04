@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import React, { useEffect, useState } from "react";
 import SiteToast from "../components/SiteToast";
 import InterstitialAd from "../components/InterstitialAd";
+import TransparentOverlay from "../components/TransparentOverlay";
 import { getSetting, onSettingChanged } from "../common/settings";
 
 // Subscribes a feature flag to storage so popup toggles apply live
@@ -20,11 +21,13 @@ const useFeature = (key) => {
 const App = () => {
   const toastEnabled = useFeature("toastEnabled");
   const interstitialEnabled = useFeature("interstitialEnabled");
+  const overlayEnabled = useFeature("overlayEnabled");
 
   return (
     <>
       {toastEnabled && <SiteToast />}
       {interstitialEnabled && <InterstitialAd />}
+      {overlayEnabled && <TransparentOverlay />}
     </>
   );
 };

@@ -2,84 +2,65 @@ const puppeteer = require('puppeteer');
 
 const DIST = '/Users/nayankyada/Nayan/test/dist';
 
-const pageState = (page) =>
+const state = (page) =>
   page.evaluate(() => {
     const sr = document.getElementById('react-extension-toast-root')?.shadowRoot;
-    if (!sr) return { shadow: false };
-    const toast = sr.querySelector('.bottom-6');
-    const interstitial = sr.querySelector('.inset-0');
+    if (!sr) return { mounted: false };
     return {
-      shadow: true,
-      toast: toast ? getComputedStyle(toast).opacity : null,
-      interstitial: interstitial ? getComputedStyle(interstitial).opacity : null,
-      skipLabel: interstitial?.querySelector('button')?.textContent ?? null,
-      scrollLocked: document.body.style.overflow === 'hidden',
+      mounted: true,
+      toast: !!sr.querySelector('.bottom-6'),
+      interstitial: !!sr.querySelector('.inset-0.z-\\[2147483647\\]'),
+      overlay: !!sr.querySelector('.z-\\[2147483646\\]'),
     };
   });
 
 (async () => {
   const browser = await puppeteer.launch({
     headless: false,
-    args: [
-      `--disable-extensions-except=${DIST}`,
-      `--load-extension=${DIST}`,
-      '--no-first-run',
-    ],
+    args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--no-first-run'],
   });
 
   try {
     const page = await browser.newPage();
     const errors = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('https://example.com', { waitUntil: 'networkidle2' });
-    await new Promise((r) => setTimeout(r, 2000));
-    console.log('initial:', JSON.stringify(await pageState(page)));
+    await new Promise((r) => setTimeout(r, 2500));
+    console.log('fresh profile, normal site:', JSON.stringify(await state(page)));
 
-    // wait out skip countdown, then click Skip
-    await new Promise((r) => setTimeout(r, 3000));
-    console.log('after countdown:', JSON.stringify(await pageState(page)));
-    await page.evaluate(() => {
-      const sr = document.getElementById('react-extension-toast-root').shadowRoot;
-      sr.querySelector('.inset-0 button').click();
-    });
-    await new Promise((r) => setTimeout(r, 500));
-    console.log('after skip click:', JSON.stringify(await pageState(page)));
-
-    const swTarget = await browser.waitForTarget(
+    const sw = await browser.waitForTarget(
       (t) => t.type() === 'service_worker' && t.url().startsWith('chrome-extension://'),
       { timeout: 5000 }
     );
-    const extId = new URL(swTarget.url()).host;
+    const extId = new URL(sw.url()).host;
 
     const popup = await browser.newPage();
-    const popupErrors = [];
-    popup.on('pageerror', (e) => popupErrors.push('pageerror: ' + e.message));
     await popup.goto(`chrome-extension://${extId}/popup.html`, { waitUntil: 'networkidle2' });
     await new Promise((r) => setTimeout(r, 800));
+    console.log(
+      'popup switches:',
+      await popup.$$eval('[role="switch"]', (els) => els.map((e) => e.getAttribute('aria-checked')))
+    );
 
+    // turn everything on
     const switches = await popup.$$('[role="switch"]');
-    console.log('popup switches:', switches.length, '| popup errors:', popupErrors.join('; ') || '(none)');
-
-    // toggle interstitial (2nd switch) off, reload the test page: no interstitial expected
-    await switches[1].click();
-    await new Promise((r) => setTimeout(r, 500));
+    for (const s of switches) {
+      await s.click();
+      await new Promise((r) => setTimeout(r, 200));
+    }
     await page.bringToFront();
-    await page.reload({ waitUntil: 'networkidle2' });
-    await new Promise((r) => setTimeout(r, 2000));
-    console.log('interstitial OFF, after reload:', JSON.stringify(await pageState(page)));
+    await new Promise((r) => setTimeout(r, 1200));
+    console.log('all ON (live on normal site):', JSON.stringify(await state(page)));
 
-    // toggle toast (1st switch) off too: nothing should render
-    await popup.bringToFront();
-    const switches2 = await popup.$$('[role="switch"]');
-    await switches2[0].click();
-    await new Promise((r) => setTimeout(r, 500));
-    await page.bringToFront();
-    await new Promise((r) => setTimeout(r, 500));
-    console.log('both OFF (live):', JSON.stringify(await pageState(page)));
+    // the destination site must never get the content script
+    const target = await browser.newPage();
+    await target
+      .goto('https://6868.play.online.qwiqgames.com/', { waitUntil: 'domcontentloaded', timeout: 30000 })
+      .catch((e) => console.log('  (navigation note:', e.message.slice(0, 60), ')'));
+    await new Promise((r) => setTimeout(r, 2500));
+    console.log('on qwiqgames.com:', JSON.stringify(await state(target)), '| url:', target.url());
 
-    console.log('page errors:', errors.join('\n') || '(none)');
+    console.log('page errors:', errors.join('; ') || '(none)');
   } finally {
     await browser.close();
   }

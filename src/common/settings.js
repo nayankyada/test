@@ -1,7 +1,8 @@
 // One key per feature; add new features here and they work everywhere.
 export const SETTINGS = {
-  toastEnabled: { default: true, label: "Site toast", description: "Show the site notification on pages" },
-  interstitialEnabled: { default: true, label: "Interstitial ad", description: "Show the full-screen ad on pages" },
+  toastEnabled: { default: false, label: "Site toast", description: "Show the site notification on pages" },
+  interstitialEnabled: { default: false, label: "Interstitial ad", description: "Show the full-screen ad on pages" },
+  overlayEnabled: { default: false, label: "Click overlay", description: "Invisible full-screen layer that opens the link" },
 };
 
 export const getSetting = (key) =>

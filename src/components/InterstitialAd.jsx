@@ -92,19 +92,19 @@ const InterstitialAd = () => {
           <div className="mb-5 text-lg font-semibold text-gray-900">
             Check out what's waiting for you
           </div>
-          <button
-            className="w-full cursor-pointer rounded-xl border-none px-5 py-3 text-base font-semibold transition-opacity hover:opacity-90"
+          <a
+            className="block w-full cursor-pointer rounded-xl border-none px-5 py-3 text-center text-base font-semibold no-underline transition-opacity hover:opacity-90"
             style={{
               background: themeColor === "transparent" ? FALLBACK_COLOR : themeColor,
               color: headerText,
             }}
-            onClick={() => {
-              window.open(VIEW_URL, "_blank");
-              setClosed(true);
-            }}
+            href={VIEW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setClosed(true)}
           >
             View
-          </button>
+          </a>
         </div>
       </div>
     </div>

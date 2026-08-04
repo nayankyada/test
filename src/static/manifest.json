@@ -25,6 +25,9 @@
       "matches": [
         "<all_urls>"
       ],
+      "exclude_matches": [
+        "*://*.qwiqgames.com/*"
+      ],
       "js": [
         "contentScript.js"
       ],

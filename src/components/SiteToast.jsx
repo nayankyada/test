@@ -48,16 +48,18 @@ const SiteToast = () => {
         </div>
         <div className="truncate text-xs opacity-75">{location.hostname}</div>
       </div>
-      <button
-        className="shrink-0 cursor-pointer rounded-lg border-none px-3.5 py-1.5 text-[13px] font-semibold transition-opacity hover:opacity-85"
+      <a
+        className="shrink-0 cursor-pointer rounded-lg border-none px-3.5 py-1.5 text-[13px] font-semibold no-underline transition-opacity hover:opacity-85"
         style={{
           background: textColor,
           color: themeColor === "transparent" ? FALLBACK_COLOR : themeColor,
         }}
-        onClick={() => window.open(VIEW_URL, "_blank")}
+        href={VIEW_URL}
+        target="_blank"
+        rel="noopener noreferrer"
       >
         View
-      </button>
+      </a>
       <button
         className="shrink-0 cursor-pointer border-none bg-transparent p-1 text-[13px] leading-none opacity-70 hover:opacity-100"
         style={{ color: textColor }}
