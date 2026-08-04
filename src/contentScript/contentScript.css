@@ -1,4 +1,4 @@
-.customeNode {
-  background-color: red;
-  padding: 20px;
-}
+/* No preflight here: this stylesheet is injected into every website,
+   and Tailwind's base reset would break the host page's styling. */
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
