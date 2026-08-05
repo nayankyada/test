@@ -13,9 +13,6 @@
     "default_title": "React Chrome Extension",
     "default_icon": "icon.png"
   },
-  "permissions": [
-    "storage"
-  ],
   "options_page": "options.html",
   "background": {
     "service_worker": "background.js"
